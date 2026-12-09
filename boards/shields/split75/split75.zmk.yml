@@ -1,0 +1,14 @@
+file_format: "1"
+id: split75
+name: Split 75
+type: shield
+requires: [pro_micro]
+features:
+  - keys
+  - display
+  - encoder
+  - pointer
+  - studio
+siblings:
+  - split75_left
+  - split75_right

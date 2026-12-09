@@ -1,0 +1,13 @@
+manifest:
+  remotes:
+    - name: zmkfirmware
+      url-base: https://github.com/zmkfirmware
+  projects:
+    - name: zmk
+      remote: zmkfirmware
+      # Official ZMK main (Zephyr 4.1), pinned to the commit this config was
+      # last built against (2026-12-06). Bump deliberately, then rebuild.
+      revision: 603bc3c75759ae59ead26d7e772f91157833a2e8
+      import: app/west.yml
+  self:
+    path: config

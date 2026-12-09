@@ -1,0 +1,16 @@
+build/
+firmware/
+.west/
+zmk/
+zephyr/*
+!zephyr/module.yml
+modules/
+tools/
+bootloader/
+
+# KiCad local state
+*.kicad_prl
+*-backups/
+fp-info-cache
+__pycache__/
+~*.lck

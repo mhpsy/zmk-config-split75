@@ -1,0 +1,141 @@
+/*
+ * Split 75 -- shared definitions for both halves.
+ *
+ * Controller: nice!nano v2 (or pin-compatible nRF52840 board) per half.
+ * Matrix: col2row diodes. Rows are MCU inputs (so a key press can wake the
+ * MCU); columns are driven by one 74HC595 shift register per half.
+ *
+ * Pin map (pro_micro numbering), identical on both halves unless noted:
+ *   D2  SDA   OLED                    D15 SCK   74HC595 SRCLK
+ *   D3  SCL   OLED                    D16 MOSI  74HC595 SER
+ *   D4..D9    matrix rows 0..5        D10 CS    74HC595 RCLK (latch)
+ *   left : D20 / D21 = roller encoder A / B
+ *   right: D14 = matrix column 8 (direct), D18 / D19 / D20 / D21 = trackball
+ *          SCLK / SDIO / NCS / MOTION
+ *   free : D0, D1 (both), D14 + D18 + D19 (left), 3 underside pads (both)
+ */
+
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <input/processors.dtsi>
+#include "split75-layouts.dtsi"
+
+/ {
+    chosen {
+        zephyr,display = &oled;
+        zmk,kscan = &kscan0;
+        zmk,physical-layout = &split75_layout;
+    };
+
+    kscan0: kscan {
+        compatible = "zmk,kscan-gpio-matrix";
+        wakeup-source;
+        diode-direction = "col2row";
+        row-gpios
+            = <&pro_micro 4 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>
+            , <&pro_micro 5 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>
+            , <&pro_micro 6 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>
+            , <&pro_micro 7 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>
+            , <&pro_micro 8 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>
+            , <&pro_micro 9 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>
+            ;
+        /* col-gpios are set per half */
+    };
+
+    left_encoder: encoder_left {
+        compatible = "alps,ec11";
+        a-gpios = <&pro_micro 20 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        b-gpios = <&pro_micro 21 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        /* Placeholder: set from the datasheet once the roller part is chosen. */
+        steps = <80>;
+        status = "disabled";
+    };
+
+    sensors: sensors {
+        compatible = "zmk,keymap-sensors";
+        sensors = <&left_encoder>;
+        triggers-per-rotation = <20>;
+    };
+
+    /* Enabled on the right (central) half, where the trackball lives. */
+    trackball_listener: trackball_listener {
+        compatible = "zmk,input-listener";
+        status = "disabled";
+
+        /* Hold the FN layer (2) to turn the ball into a scroll wheel. */
+        scroller {
+            layers = <2>;
+            input-processors = <&zip_xy_to_scroll_mapper>, <&zip_scroll_scaler 1 8>;
+        };
+    };
+};
+
+/*
+ * The 74HC595 column drivers are powered from the controller's switched VCC
+ * pin (P0.13 enables it). ZMK's ext-power driver would switch that pin off in
+ * deep sleep, leaving the columns undriven so no key could wake the keyboard.
+ * Replace it with a GPIO hog that holds VCC on permanently; the nRF52 keeps
+ * the pin state while in System OFF.
+ */
+/delete-node/ &{/EXT_POWER};
+
+&gpio0 {
+    vcc_hold {
+        gpio-hog;
+        gpios = <13 GPIO_ACTIVE_HIGH>;
+        output-high;
+        line-name = "vcc-enable";
+    };
+};
+
+/* SCK + MOSI only: MISO is not needed for a 595, which frees D14. */
+&pinctrl {
+    spi1_default: spi1_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 1, 13)>,
+                <NRF_PSEL(SPIM_MOSI, 0, 10)>;
+        };
+    };
+
+    spi1_sleep: spi1_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 1, 13)>,
+                <NRF_PSEL(SPIM_MOSI, 0, 10)>;
+            low-power-enable;
+        };
+    };
+};
+
+&pro_micro_spi {
+    status = "okay";
+    cs-gpios = <&pro_micro 10 GPIO_ACTIVE_LOW>;
+
+    shifter: 595@0 {
+        compatible = "zmk,gpio-595";
+        status = "okay";
+        gpio-controller;
+        spi-max-frequency = <200000>;
+        reg = <0>;
+        #gpio-cells = <2>;
+        ngpios = <8>;
+    };
+};
+
+&pro_micro_i2c {
+    status = "okay";
+
+    oled: ssd1306@3c {
+        compatible = "solomon,ssd1306fb";
+        reg = <0x3c>;
+        width = <128>;
+        height = <32>;
+        segment-offset = <0>;
+        page-offset = <0>;
+        display-offset = <0>;
+        multiplex-ratio = <31>;
+        segment-remap;
+        com-invdir;
+        com-sequential;
+        inversion-on;
+        prechargep = <0x22>;
+    };
+};

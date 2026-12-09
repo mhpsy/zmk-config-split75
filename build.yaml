@@ -1,0 +1,11 @@
+---
+include:
+  - board: nice_nano//zmk
+    shield: split75_left
+  # Right half is the central: ZMK Studio goes here.
+  - board: nice_nano//zmk
+    shield: split75_right
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DCONFIG_ZMK_STUDIO=y
+  - board: nice_nano//zmk
+    shield: settings_reset

@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "split75") (type "KiCad") (uri "${KIPRJMOD}/../split75.kicad_sym") (options "") (descr "Custom symbols for the split75 keyboard"))
+)
